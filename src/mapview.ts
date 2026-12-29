@@ -31,6 +31,8 @@ export class MapView {
   private marker: maplibregl.Marker;
   private ready: Promise<void>;
   private terrainOn = true;
+  private buildingPaint: { id: string; prop: "fill-color" | "fill-extrusion-color"; base: unknown }[] = [];
+  private buildingShade = -1;
 
   constructor(opts: MapViewOptions) {
     this.map = new maplibregl.Map({
@@ -172,11 +174,40 @@ export class MapView {
       },
     });
 
-    // Buildings: soften the default colours so the light model reads on them.
+    // Buildings: remember each building layer's colour so shaded buildings
+    // can be blended toward a shadow tone (see setBuildingShade).
     for (const l of map.getStyle().layers) {
+      if (!("source-layer" in l) || l["source-layer"] !== "building") continue;
       if (l.type === "fill-extrusion") {
         map.setPaintProperty(l.id, "fill-extrusion-vertical-gradient", true);
+        this.buildingPaint.push({ id: l.id, prop: "fill-extrusion-color", base: map.getPaintProperty(l.id, "fill-extrusion-color") });
+      } else if (l.type === "fill") {
+        this.buildingPaint.push({ id: l.id, prop: "fill-color", base: map.getPaintProperty(l.id, "fill-color") });
       }
+    }
+  }
+
+  /** Darken buildings in proportion to their roof's sunlit fraction (the
+   *  `lit` feature state, 0..1, set by ShadowLayer). `strength` is how hard
+   *  the light is right now: 0 under overcast or at night leaves buildings
+   *  at their normal colour. */
+  setBuildingShade(strength: number) {
+    const s = Math.round(Math.max(0, Math.min(1, strength)) * 20) / 20;
+    if (s === this.buildingShade) return;
+    this.buildingShade = s;
+    for (const p of this.buildingPaint) {
+      if (!this.map.getLayer(p.id)) continue;
+      const base = typeof p.base === "string" ? p.base : "hsl(35,8%,85%)";
+      const shaded = shadeColor(base, 0.58 * s);
+      this.map.setPaintProperty(p.id, p.prop, [
+        "interpolate",
+        ["linear"],
+        ["coalesce", ["feature-state", "lit"], 1],
+        0,
+        shaded,
+        1,
+        base,
+      ]);
     }
   }
 
@@ -262,6 +293,25 @@ export class MapView {
     }
     src.setData({ type: "FeatureCollection", features });
   }
+}
+
+/** Darken and cool an `hsl(...)` colour by `amount` (0..1), the
+ *  way shade under a clear sky goes bluish. */
+function shadeColor(color: string, amount: number): string {
+  let rgb: [number, number, number] = [222, 217, 210];
+  const m = color.match(/hsla?\(\s*([\d.]+)[,\s]+([\d.]+)%[,\s]+([\d.]+)%/);
+  if (m) rgb = hslToRgb(Number(m[1]), Number(m[2]) / 100, Number(m[3]) / 100);
+  // Blend in RGB (not hue) toward slate blue: open shade under a clear sky.
+  const SHADE: [number, number, number] = [48, 56, 84];
+  const c = rgb.map((v, i) => Math.round(v + (SHADE[i] - v) * amount));
+  return `rgb(${c.join(",")})`;
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
 }
 
 function emptyFC(): GeoJSON.FeatureCollection {

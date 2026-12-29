@@ -92,6 +92,7 @@ const view = new MapView({
 });
 const shadows = new ShadowLayer(view.map);
 shadows.onStatus = (s) => setStatus("shadow", s);
+shadows.onHint = (s) => setStatus("hint", s);
 
 const statuses = new Map<string, string>();
 function setStatus(key: string, msg: string) {
@@ -170,6 +171,8 @@ function render(scrubbing = false) {
   $("rain").style.opacity = (light.rain * 0.7).toFixed(3);
 
   view.applyLight(sun, light);
+  const buildingShade = shadows.enabled && shadows.buildingsEnabled && sun.altitude > -1;
+  view.setBuildingShade(buildingShade ? light.shadowStrength : 0);
   view.drawSunLines([state.lon, state.lat], sun, times);
   shadows.update(sun, scrubbing);
 
@@ -215,7 +218,10 @@ function renderWeather(w: ReturnType<typeof weatherAt>) {
   ];
   if (w.visibility != null) rows.push(["Visibility", fmtDistance(w.visibility)]);
   rows.push(["Precipitation", w.precipitation > 0.05 ? `${w.precipitation.toFixed(1)} mm/h` : "None"]);
-  if (Number.isFinite(w.temperature)) rows.push(["Temperature", `${Math.round(w.temperature)}°C`]);
+  if (Number.isFinite(w.temperature)) {
+    const f = (w.temperature * 9) / 5 + 32;
+    rows.push(["Temperature", `${Math.round(w.temperature)}°C / ${Math.round(f)}°F`]);
+  }
   dl.replaceChildren(
     ...rows.flatMap(([k, v]) => {
       const dt = document.createElement("dt");
@@ -387,6 +393,10 @@ $("play").addEventListener("click", () => {
   shadows.setEnabled((e.target as HTMLInputElement).checked);
   requestRender();
 });
+($("t-buildings") as HTMLInputElement).addEventListener("change", (e) => {
+  shadows.setBuildingsEnabled((e.target as HTMLInputElement).checked);
+  requestRender();
+});
 ($("t-weather") as HTMLInputElement).addEventListener("change", (e) => {
   state.useWeather = (e.target as HTMLInputElement).checked;
   renderDay();
@@ -489,6 +499,8 @@ $("locate").addEventListener("click", () => {
 
 // Click the map to move the pin (where weather & sun lines are computed).
 view.map.on("click", (e) => setLocation(e.lngLat.lat, e.lngLat.lng));
+// Vector tiles (and so building footprints) finish loading after the move.
+view.map.on("idle", () => shadows.refreshBuildings());
 view.map.on("moveend", () => {
   shadows.update(sun);
   view.drawSunLines([state.lon, state.lat], sun, times);
@@ -506,3 +518,6 @@ setInterval(() => {
 
 const rev = import.meta.env.VITE_BUILD_REV;
 if (rev) console.info(`golden-hour ${rev}`);
+
+// Dev-only handle for poking at the map from the console.
+if (import.meta.env.DEV) (window as unknown as { __gh: unknown }).__gh = { map: view.map, shadows };

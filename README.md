@@ -50,6 +50,7 @@ make build      # produce the static site at ./result
 | Sun position | Altitude/azimuth with refraction, twilight times | [SunCalc](https://github.com/mourner/suncalc) |
 | Slope shading | MapLibre `hillshade` lit from the sun's actual bearing and altitude | Terrarium DEM tiles |
 | **Cast shadows** | Terrain shadows thrown across valleys by distant ridges (see below) | Terrarium DEM tiles |
+| **Building shadows** | At street zoom, buildings shadow streets, parks and each other, and shaded buildings darken | OpenFreeMap building footprints + `render_height` (OSM) |
 | Weather | Hourly cloud layers, visibility, precipitation, **direct vs diffuse radiation** | [Open-Meteo](https://open-meteo.com/) |
 | Colour grade | Sky, fog, warm/cool tint, brightness and saturation by sun altitude and cloud | `src/light.ts` |
 
@@ -61,6 +62,17 @@ count, into one heightmap. For each pixel it steps toward the sun, tracking
 the steepest horizon angle, then compares that to the sun's altitude. Using
 the sun's 0.53° disk gives a soft penumbra. While you drag the slider it
 does a quick half-resolution pass, then refines.
+
+**Building shadows** (toggle, on by default) kick in from about zoom 15. The
+main thread reads building footprints and heights from the basemap's vector
+tiles and sends them to the worker. The worker draws them into a fine
+heightmap (about 1–4 m per pixel) on top of the terrain, then runs the same
+trace. A coarse terrain-only grid with a kilometres-wide margin runs
+alongside, so distant ridges still shade the town; each pixel takes the
+darker of the two. For each building, the worker also measures how sunlit
+its roof is, and the 3D blocks are tinted toward slate blue accordingly
+(MapLibre feature state). Footprints are re-read only when the map goes idle
+after new tiles load, so scrubbing the time doesn't re-send them.
 
 **Weather → light.** The key quantity is the *direct fraction*: the share
 of light that comes straight from the sun rather than scattered by cloud.
@@ -131,8 +143,16 @@ URLs (`base: "./"`), so the bundle works at a project path like
 
 ## Known limits (v1)
 
-- Cast shadows come from terrain only. Buildings are shaded by the sun's
-  direction but don't cast shadows onto the ground.
+- Buildings are flat-topped blocks from OSM footprints. Roof shapes and
+  setbacks are ignored, and buildings without a height default to about 8 m.
+  Coverage is excellent in big cities and patchier elsewhere.
+- Each 3D building gets one shade value from its roof, so a block isn't
+  split into a lit and a shaded half. The ground shadows are drawn
+  accurately.
+- Only buildings in loaded map tiles cast. A tower just off-screen may not
+  shade the edge of the view until you pan toward it.
+- Trees, bridges and towers without building data don't cast shadows.
+  Lidar surface data (e.g. USGS 3DEP) would add them, region by region.
 - Cloud cover is applied uniformly to the view, not as moving cloud shadows.
 - Elevation resolution is roughly 10–30 m, depending on region. Small
   features like boulders, trees and narrow slots won't show.
