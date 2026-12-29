@@ -184,14 +184,15 @@ h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
 }
 .maplibregl-ctrl-top-right { top: 6px; right: 6px; }
-.maplibregl-ctrl-bottom-right { bottom: 140px; }
+/* Sit above the timeline panel. `#map` wins over maplibre-gl.css (loaded
+   after this file); --timeline-h is measured live in main.ts. */
+#map .maplibregl-ctrl-bottom-right { bottom: calc(var(--timeline-h, 120px) + 22px); right: 8px; }
 
 @media (max-width: 720px) {
   .info { top: auto; bottom: 150px; left: 8px; right: 8px; width: auto; max-height: 40vh; }
   .search { left: 8px; top: 8px; width: calc(100vw - 60px); }
   .timeline { left: 8px; right: 8px; bottom: 8px; padding: 8px 10px 4px; }
   .toggles { gap: 10px; font-size: 12px; }
-  .maplibregl-ctrl-bottom-right { bottom: 150px; }
 }
 
 /* --- sun bearing overlay (drawn over 3D buildings and terrain) ----------- */

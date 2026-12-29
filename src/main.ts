@@ -96,6 +96,12 @@ const sunLines = new SunLines(view.map, document.getElementById("sun-lines") as 
 shadows.onStatus = (s) => setStatus("shadow", s);
 shadows.onHint = (s) => setStatus("hint", s);
 
+// Keep map controls clear of the timeline, whose height changes when it wraps.
+const timelineEl = document.querySelector(".timeline") as HTMLElement;
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty("--timeline-h", `${timelineEl.offsetHeight}px`);
+}).observe(timelineEl);
+
 const statuses = new Map<string, string>();
 function setStatus(key: string, msg: string) {
   if (msg) statuses.set(key, msg);

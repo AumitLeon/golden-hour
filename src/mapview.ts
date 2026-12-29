@@ -60,6 +60,13 @@ export class MapView {
       .setLngLat(opts.center)
       .addTo(this.map);
 
+    // Compact attribution starts expanded and only folds on the first drag;
+    // fold it at load so the credits don't spill over the timeline. The (i)
+    // button still opens it.
+    this.map.once("load", () => {
+      opts.container.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+    });
+
     this.ready = new Promise((resolve) => {
       this.map.once("style.load", () => {
         this.installLayers();
