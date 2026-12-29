@@ -193,3 +193,21 @@ h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .toggles { gap: 10px; font-size: 12px; }
   .maplibregl-ctrl-bottom-right { bottom: 150px; }
 }
+
+/* --- sun bearing overlay (drawn over 3D buildings and terrain) ----------- */
+#sun-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#sun-lines .halo { stroke: rgba(10, 12, 24, 0.55); stroke-width: 6; stroke-linecap: round; }
+#sun-lines .stroke { stroke-width: 2.5; stroke-linecap: round; }
+#sun-lines .rise .stroke, #sun-lines .set .stroke { stroke-dasharray: 9 7; }
+#sun-lines .rise .stroke { stroke: #ffb347; }
+#sun-lines .set .stroke { stroke: #ff6b6b; }
+#sun-lines .now .halo { stroke-width: 7.5; }
+#sun-lines .now .stroke { stroke: #ffd34d; stroke-width: 4; }
+#sun-lines .sun { fill: #ffd34d; stroke: #fff6d0; stroke-width: 2; filter: drop-shadow(0 0 6px rgba(255, 211, 77, 0.8)); }
+#sun-lines text {
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  fill: #fff; paint-order: stroke; stroke: rgba(10, 12, 24, 0.75); stroke-width: 3.5px; stroke-linejoin: round;
+}
+#sun-lines .rise text { fill: #ffd08a; }
+#sun-lines .set text { fill: #ffa3a3; }
+#sun-lines .now text { fill: #ffe68f; }

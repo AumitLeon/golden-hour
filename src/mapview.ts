@@ -1,13 +1,12 @@
 import * as maplibregl from "maplibre-gl";
-import type { GeoJSONSource, Map as MlMap } from "maplibre-gl";
+import type { Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre 6 looks for its worker next to its own module URL, which a
 // bundler moves. Have Vite bundle the worker and tell MapLibre where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Light } from "./light";
 import { SHADOW_LAYER, SHADOW_SOURCE } from "./shadows";
-import type { DayTimes, SunPosition } from "./sun";
-import { EARTH_CIRCUMFERENCE } from "./shadow-protocol";
+import type { SunPosition } from "./sun";
 
 // Keyless, free sources:
 //  - Basemap: OpenFreeMap (OpenMapTiles schema, OSM data)
@@ -130,50 +129,6 @@ export class MapView {
       firstSymbol,
     );
 
-    // Sunrise / sunset / current-sun bearing lines from the pin.
-    map.addSource("sun-lines", { type: "geojson", data: emptyFC() });
-    map.addLayer({
-      id: "sun-lines-casing",
-      type: "line",
-      source: "sun-lines",
-      filter: ["==", ["geometry-type"], "LineString"],
-      paint: { "line-color": "rgba(0,0,0,0.45)", "line-width": ["get", "casing"], "line-blur": 1 },
-      layout: { "line-cap": "round" },
-    });
-    map.addLayer({
-      id: "sun-lines",
-      type: "line",
-      source: "sun-lines",
-      paint: {
-        "line-color": ["get", "color"],
-        "line-width": ["get", "width"],
-        "line-dasharray": [2, 1.5],
-      },
-      layout: { "line-cap": "round" },
-      filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "dashed"], true]],
-    });
-    map.addLayer({
-      id: "sun-lines-solid",
-      type: "line",
-      source: "sun-lines",
-      paint: { "line-color": ["get", "color"], "line-width": ["get", "width"] },
-      layout: { "line-cap": "round" },
-      filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "dashed"], false]],
-    });
-    map.addLayer({
-      id: "sun-dot",
-      type: "circle",
-      source: "sun-lines",
-      filter: ["==", ["geometry-type"], "Point"],
-      paint: {
-        "circle-radius": 9,
-        "circle-color": "#ffd34d",
-        "circle-stroke-color": "#fff6d0",
-        "circle-stroke-width": 2,
-        "circle-blur": 0.15,
-      },
-    });
-
     // Buildings: remember each building layer's colour so shaded buildings
     // can be blended toward a shadow tone (see setBuildingShade).
     for (const l of map.getStyle().layers) {
@@ -262,37 +217,6 @@ export class MapView {
     });
   }
 
-  /** Bearing lines from the pin: sunrise, sunset, and the sun right now. */
-  drawSunLines(pin: [number, number], sun: SunPosition, times: DayTimes | null) {
-    const src = this.map.getSource("sun-lines") as GeoJSONSource | undefined;
-    if (!src) return;
-    const zoom = this.map.getZoom();
-    const lat = pin[1];
-    const mPerPx = (EARTH_CIRCUMFERENCE * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom);
-    const len = mPerPx * Math.min(this.map.getCanvas().clientWidth, this.map.getCanvas().clientHeight) * 0.38;
-
-    const features: GeoJSON.Feature[] = [];
-    const line = (bearing: number, color: string, dashed: boolean, width: number, l = len) => {
-      features.push({
-        type: "Feature",
-        properties: { color, dashed, width, casing: width + 3 },
-        geometry: { type: "LineString", coordinates: [pin, destination(pin, bearing, l)] },
-      });
-    };
-    if (times?.sunriseAzimuth != null) line(times.sunriseAzimuth, "#ffb347", true, 2.5);
-    if (times?.sunsetAzimuth != null) line(times.sunsetAzimuth, "#ff6b6b", true, 2.5);
-    if (sun.altitude > -0.5) {
-      // Shorter as the sun climbs: the line reads as "how low is the sun".
-      const k = 0.45 + 0.55 * Math.cos((sun.altitude * Math.PI) / 180);
-      line(sun.azimuth, "#ffd34d", false, 4, len * k);
-      features.push({
-        type: "Feature",
-        properties: {},
-        geometry: { type: "Point", coordinates: destination(pin, sun.azimuth, len * k) },
-      });
-    }
-    src.setData({ type: "FeatureCollection", features });
-  }
 }
 
 /** Darken and cool an `hsl(...)` colour by `amount` (0..1), the
@@ -314,18 +238,3 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   return [f(0) * 255, f(8) * 255, f(4) * 255];
 }
 
-function emptyFC(): GeoJSON.FeatureCollection {
-  return { type: "FeatureCollection", features: [] };
-}
-
-/** Great-circle destination from [lon, lat] along a bearing (deg) for d metres. */
-function destination([lon, lat]: [number, number], bearing: number, d: number): [number, number] {
-  const R = 6_371_008.8;
-  const φ1 = (lat * Math.PI) / 180;
-  const λ1 = (lon * Math.PI) / 180;
-  const θ = (bearing * Math.PI) / 180;
-  const δ = d / R;
-  const φ2 = Math.asin(Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ));
-  const λ2 = λ1 + Math.atan2(Math.sin(θ) * Math.sin(δ) * Math.cos(φ1), Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2));
-  return [(λ2 * 180) / Math.PI, (φ2 * 180) / Math.PI];
-}

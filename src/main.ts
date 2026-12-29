@@ -4,6 +4,7 @@ import { reverseGeocode, searchPlaces, type Place } from "./geocode";
 import { computeLight, css } from "./light";
 import { MapView } from "./mapview";
 import { ShadowLayer } from "./shadows";
+import { SunLines } from "./sunlines";
 import { PHASE_LABEL, dayTimes, phaseFor, sunPosition, type DayTimes, type SunPosition } from "./sun";
 import { phaseGradient, renderCloudStrip, renderMarkers } from "./timeline";
 import {
@@ -91,6 +92,7 @@ const view = new MapView({
   zoom: fromHash.zoom ?? DEFAULT.zoom,
 });
 const shadows = new ShadowLayer(view.map);
+const sunLines = new SunLines(view.map, document.getElementById("sun-lines") as unknown as SVGSVGElement);
 shadows.onStatus = (s) => setStatus("shadow", s);
 shadows.onHint = (s) => setStatus("hint", s);
 
@@ -173,7 +175,7 @@ function render(scrubbing = false) {
   view.applyLight(sun, light);
   const buildingShade = shadows.enabled && shadows.buildingsEnabled && sun.altitude > -1;
   view.setBuildingShade(buildingShade ? light.shadowStrength : 0);
-  view.drawSunLines([state.lon, state.lat], sun, times);
+  drawSunLines();
   shadows.update(sun, scrubbing);
 
   // Info card
@@ -192,6 +194,15 @@ function render(scrubbing = false) {
 
   ($("slider") as HTMLInputElement).value = String(state.minutes);
   scheduleHash();
+}
+
+function drawSunLines() {
+  const o = state.offsetSec;
+  sunLines.set([state.lon, state.lat], sun, times, {
+    sunrise: times?.sunrise ? `Sunrise ${fmtInstant(times.sunrise, o)}` : "",
+    sunset: times?.sunset ? `Sunset ${fmtInstant(times.sunset, o)}` : "",
+    sun: `${fmtMinutes(state.minutes)} · ${Math.round(sun.altitude)}°`,
+  });
 }
 
 function renderWeather(w: ReturnType<typeof weatherAt>) {
@@ -503,7 +514,7 @@ view.map.on("click", (e) => setLocation(e.lngLat.lat, e.lngLat.lng));
 view.map.on("idle", () => shadows.refreshBuildings());
 view.map.on("moveend", () => {
   shadows.update(sun);
-  view.drawSunLines([state.lon, state.lat], sun, times);
+  drawSunLines();
   scheduleHash();
 });
 
