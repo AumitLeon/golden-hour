@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="See how sunlight, shadows and weather will fall across any landscape at any hour." />
+    <meta name="theme-color" content="#0e1222" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>Golden Hour · light & shadow planner</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="map"></div>
+      <div id="grade" aria-hidden="true"></div>
+      <div id="haze" aria-hidden="true"></div>
+      <div id="rain" aria-hidden="true"></div>
+
+      <header class="panel search">
+        <form id="search-form" autocomplete="off">
+          <input id="search" type="search" placeholder="Search a place, address, or lat, lon" aria-label="Search location" />
+          <button type="submit" aria-label="Search">Go</button>
+          <button type="button" id="locate" title="Use my location" aria-label="Use my location">◎</button>
+        </form>
+        <ul id="results" hidden></ul>
+      </header>
+
+      <aside class="panel info" id="info">
+        <button class="collapse" id="collapse" aria-label="Collapse panel" title="Collapse">–</button>
+        <div class="place" id="place">—</div>
+        <div class="when">
+          <div>
+            <div class="clock"><span id="clock">--:--</span><span class="tz" id="tz"></span></div>
+            <div class="date" id="date-long"></div>
+          </div>
+          <svg id="compass" viewBox="0 0 100 100" aria-label="Sun position"></svg>
+        </div>
+        <div class="phase" id="phase"></div>
+        <div class="details">
+          <dl class="grid">
+            <dt>Sun altitude</dt><dd id="sun-alt"></dd>
+            <dt>Sun bearing</dt><dd id="sun-az"></dd>
+            <dt>Direct light</dt><dd id="direct"></dd>
+            <dt>Shadows</dt><dd id="shadow-label"></dd>
+          </dl>
+          <h3>Weather <span class="muted" id="wx-source"></span></h3>
+          <dl class="grid" id="wx"></dl>
+          <h3>Light today</h3>
+          <ul class="times" id="times"></ul>
+        </div>
+      </aside>
+
+      <footer class="panel timeline">
+        <div class="controls">
+          <div class="date-controls">
+            <button id="prev-day" aria-label="Previous day">‹</button>
+            <input id="date" type="date" aria-label="Date" />
+            <button id="next-day" aria-label="Next day">›</button>
+            <button id="now" class="ghost">Now</button>
+          </div>
+          <button id="play" class="play" aria-label="Play">▶</button>
+          <div class="toggles">
+            <label><input type="checkbox" id="t-shadows" checked /> Cast shadows</label>
+            <label><input type="checkbox" id="t-weather" checked /> Weather</label>
+            <label><input type="checkbox" id="t-3d" checked /> 3D</label>
+          </div>
+          <span class="status" id="status"></span>
+        </div>
+        <div class="track-wrap">
+          <div class="markers" id="markers"></div>
+          <div class="track" id="track"></div>
+          <div class="clouds" id="clouds" title="Cloud cover by hour"></div>
+          <input id="slider" type="range" min="0" max="1435" step="5" value="720" aria-label="Time of day" />
+          <div class="ticks">
+            <span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

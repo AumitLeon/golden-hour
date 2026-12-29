@@ -1,0 +1,18 @@
+# Build output
+dist/
+
+# Vite's dependency pre-bundle cache (kept out of node_modules, which is a
+# read-only link into the Nix store)
+.vite/
+
+# Nix-built node_modules symlink, recreated by `nix develop` / `make serve`
+node_modules
+
+.direnv/
+.DS_Store
+
+# Nix build output symlinks (nix build -> ./result, ./result-*). They point into
+# /nix/store on the building machine, so they're machine-local and never belong
+# in git.
+result
+result-*
